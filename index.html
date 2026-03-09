@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Vote Plan de Pilotage</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:linear-gradient(#dfefff,#ffffff);
+text-align:center;
+margin:0;
+}
+
+.container{
+max-width:1000px;
+margin:auto;
+padding:20px;
+}
+
+h1{
+margin-bottom:5px;
+}
+
+.mountainArea{
+position:relative;
+width:600px;
+height:350px;
+margin:auto;
+}
+
+.mountain{
+position:absolute;
+bottom:0;
+width:100%;
+height:100%;
+background:linear-gradient(to top,#4f7f3f,#cdbb8f);
+clip-path: polygon(50% 5%,100% 100%,0% 100%);
+}
+
+#climber{
+position:absolute;
+bottom:0;
+left:50%;
+font-size:55px;
+transition:1s;
+}
+
+.progress{
+width:500px;
+height:22px;
+background:#ddd;
+margin:20px auto;
+border-radius:12px;
+overflow:hidden;
+}
+
+#bar{
+height:100%;
+width:0%;
+background:#4CAF50;
+transition:1s;
+}
+
+button{
+padding:10px 20px;
+font-size:20px;
+margin:8px;
+cursor:pointer;
+}
+
+input{
+font-size:18px;
+padding:6px;
+}
+
+.dashboard{
+background:white;
+padding:20px;
+margin-top:20px;
+border-radius:12px;
+box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+
+.stats{
+display:flex;
+justify-content:space-around;
+font-size:20px;
+}
+
+#fireworks{
+font-size:80px;
+display:none;
+}
+
+.qr{
+margin-top:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Évaluation du plan de pilotage</h1>
+
+<div id="qrcode" class="qr"></div>
+
+<div id="login">
+
+<p>Code professeur :</p>
+
+<input id="code" maxlength="4">
+
+<br><br>
+
+<button onclick="login()">Se connecter</button>
+
+<p id="loginMsg"></p>
+
+</div>
+
+<div id="vote" style="display:none">
+
+<h2>Votre satisfaction</h2>
+
+<button onclick="vote(1)">1</button>
+<button onclick="vote(2)">2</button>
+<button onclick="vote(3)">3</button>
+<button onclick="vote(4)">4</button>
+
+</div>
+
+<h2>Ascension collective</h2>
+
+<div class="mountainArea">
+
+<div class="mountain"></div>
+
+<div id="climber">😟</div>
+
+</div>
+
+<div class="progress">
+<div id="bar"></div>
+</div>
+
+<div id="fireworks">🎆🎉🎆</div>
+
+<div class="dashboard">
+
+<div class="stats">
+
+<div>Score : <span id="score">0</span></div>
+
+<div>Votes : <span id="votes">0</span></div>
+
+<div>Moyenne : <span id="average">0</span></div>
+
+</div>
+
+<canvas id="chart"></canvas>
+
+<br>
+
+<button onclick="resetVotes()">Réinitialiser</button>
+
+</div>
+
+</div>
+
+<script>
+
+const teacherCodes=[
+"1023","2045","3321","4578","5689",
+"6782","7891","8456","9123","1456",
+"2234","3345","4456","5567","6678",
+"7789","8891","9902","1112","2223"
+]
+
+let usedCodes=JSON.parse(localStorage.getItem("usedCodes"))||[]
+let score=parseInt(localStorage.getItem("score"))||0
+let votes=parseInt(localStorage.getItem("votes"))||0
+let distribution=JSON.parse(localStorage.getItem("distribution"))||[0,0,0,0]
+
+let chart
+
+initChart()
+update()
+
+new QRCode(document.getElementById("qrcode"), window.location.href)
+
+function login(){
+
+let code=document.getElementById("code").value
+
+if(!teacherCodes.includes(code)){
+document.getElementById("loginMsg").innerText="Code incorrect"
+return
+}
+
+if(usedCodes.includes(code)){
+document.getElementById("loginMsg").innerText="Vote déjà enregistré"
+return
+}
+
+document.getElementById("login").style.display="none"
+document.getElementById("vote").style.display="block"
+
+window.currentCode=code
+
+}
+
+function vote(value){
+
+score+=value
+votes++
+distribution[value-1]++
+
+usedCodes.push(window.currentCode)
+
+save()
+
+document.getElementById("vote").innerHTML="<h3>Merci pour votre vote !</h3>"
+
+update()
+
+}
+
+function save(){
+
+localStorage.setItem("score",score)
+localStorage.setItem("votes",votes)
+localStorage.setItem("usedCodes",JSON.stringify(usedCodes))
+localStorage.setItem("distribution",JSON.stringify(distribution))
+
+}
+
+function update(){
+
+document.getElementById("score").innerText=score
+document.getElementById("votes").innerText=votes
+
+let avg=votes?(score/votes).toFixed(2):0
+document.getElementById("average").innerText=avg
+
+let climber=document.getElementById("climber")
+
+let height=Math.min(score*6,300)
+climber.style.bottom=height+"px"
+
+if(score>=30) climber.innerText="😁"
+else if(score>=20) climber.innerText="🙂"
+else if(score>=10) climber.innerText="😐"
+else climber.innerText="😟"
+
+let percent=Math.min(score/80*100,100)
+document.getElementById("bar").style.width=percent+"%"
+
+chart.data.datasets[0].data=distribution
+chart.update()
+
+if(score>=60){
+document.getElementById("fireworks").style.display="block"
+}
+
+}
+
+function initChart(){
+
+let ctx=document.getElementById("chart")
+
+chart=new Chart(ctx,{
+type:'bar',
+data:{
+labels:["1","2","3","4"],
+datasets:[{
+label:"Nombre de votes",
+data:distribution
+}]
+},
+options:{
+animation:false
+}
+})
+
+}
+
+function resetVotes(){
+
+localStorage.clear()
+location.reload()
+
+}
+
+</script>
+
+</body>
+</html>
